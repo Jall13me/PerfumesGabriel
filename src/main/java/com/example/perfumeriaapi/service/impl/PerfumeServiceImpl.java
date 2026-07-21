@@ -9,6 +9,7 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import java.util.List;
 import java.util.stream.Collectors;
+import org.springframework.transaction.annotation.Transactional;
 
 @Service
 @RequiredArgsConstructor
@@ -51,6 +52,43 @@ public class PerfumeServiceImpl implements PerfumeService {
         if (!repository.existsById(id))
             throw new RuntimeException("No se puede eliminar, ID no encontrado: " + id);
         repository.deleteById(id);
+    }
+
+    @Transactional
+    public PerfumeDetailDTO savePerfumeWithDetails(PerfumeDetailDTO dto) {
+
+        Perfume perfume = new Perfume();
+        perfume.setName(dto.getName());
+        perfume.setBrand(dto.getBrand());
+        perfume.setDescription(dto.getDescription());
+        perfume.setImageUrl(dto.getImageUrl());
+
+        Perfume savedPerfume = repository.save(perfume);
+
+        if (dto.getOlfactoryFamily() != null) {
+            var family = olfactoryFamilyMapper.toEntity(dto.getOlfactoryFamily());
+            family.setPerfume(savedPerfume);
+            olfactoryFamilyRepository.save(family);
+        }
+
+        if (dto.getRecommendedUse() != null) {
+            var use = recommendedUseMapper.toEntity(dto.getRecommendedUse());
+            use.setPerfume(savedPerfume);
+            recommendedUseRepository.save(use);
+        }
+
+        if (dto.getPresentations() != null && !dto.getPresentations().isEmpty()) {
+            var presentations = dto.getPresentations().stream().map(p -> {
+                var entity = presentationMapper.toEntity(p);
+                entity.setPerfume(savedPerfume);
+                return entity;
+            }).collect(Collectors.toList());
+
+            presentationRepository.saveAll(presentations);
+        }
+
+        dto.setId(savedPerfume.getId());
+        return dto;
     }
 
     public PerfumeDetailDTO getPerfumeDetail(Integer id) {
